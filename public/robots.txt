@@ -1,5 +1,7 @@
 User-agent: *
 Allow: /
 Disallow: /admin
+Disallow: /glossery
+Disallow: /glossary
 
 Sitemap: https://yellow-pebble-06cc7ac10.azurestaticapps.net/sitemap.xml

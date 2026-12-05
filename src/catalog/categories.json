@@ -140,7 +140,7 @@
     },
     {
       "id": "useless",
-      "label": "Useless",
+      "label": "Upcoming",
       "kind": "audio-component",
       "schemaCategory": "Audio component",
       "banner": "/assets/banners/useless.png",

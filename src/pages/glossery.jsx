@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { GLOSSERY_SECTIONS, GLOSSERY_SUBTITLE, GLOSSERY_TITLE } from "./glossery-data.js";
 
 function Entry({ term, icon, definition, footnote, diagram }) {
@@ -22,6 +23,15 @@ function Entry({ term, icon, definition, footnote, diagram }) {
 }
 
 export default function Glossery() {
+  useEffect(() => {
+    const meta = document.querySelector('meta[name="robots"]');
+    const previous = meta?.getAttribute("content");
+    if (meta) meta.setAttribute("content", "noindex, nofollow, noarchive");
+    return () => {
+      if (meta && previous) meta.setAttribute("content", previous);
+    };
+  }, []);
+
   return (
     <div className="glossary-page">
       <article className="glossary">

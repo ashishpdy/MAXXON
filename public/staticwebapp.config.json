@@ -1,0 +1,22 @@
+{
+  "routes": [
+    {
+      "route": "/glossery",
+      "rewrite": "/index.html",
+      "headers": {
+        "X-Robots-Tag": "noindex, nofollow, noarchive"
+      }
+    },
+    {
+      "route": "/glossary",
+      "rewrite": "/index.html",
+      "headers": {
+        "X-Robots-Tag": "noindex, nofollow, noarchive"
+      }
+    }
+  ],
+  "navigationFallback": {
+    "rewrite": "/index.html",
+    "exclude": ["/assets/*", "/robots.txt", "/sitemap.xml", "/*.{css,js,ico,png,jpg,jpeg,gif,svg,webp,txt,xml}"]
+  }
+}
