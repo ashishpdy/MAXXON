@@ -146,7 +146,6 @@
       "banner": "/assets/banners/useless.png",
       "overlayField": "wattage",
       "specKeys": "useless",
-      "hideText": true,
       "familyGroups": []
     },
     {

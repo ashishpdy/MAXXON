@@ -1,6 +1,6 @@
-export default function CategoryBanner({ id, title, subtitle, image, hideText }) {
+export default function CategoryBanner({ id, title, subtitle, image }) {
   return (
-    <header className={`category-banner${image ? " has-image" : ""}${hideText ? " has-art-title" : ""}`}>
+    <header className={`category-banner${image ? " has-image" : ""}`}>
       {image ? (
         <img
           className="category-banner-photo"

@@ -74,7 +74,6 @@ function CategorySection({ category, onOpen, flippedSku, onFlip, t }) {
         title={t(category.titleKey)}
         subtitle={t(category.subtitleKey)}
         image={category.banner}
-        hideText={category.hideText}
       />
       {Object.entries(families).map(([family, items]) => (
         <section key={family} className="family-section" aria-label={familyTitle(family, t)}>
