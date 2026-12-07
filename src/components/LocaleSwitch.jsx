@@ -86,7 +86,7 @@ export default function LocaleSwitch() {
               setOpen(false);
             }}
           >
-            {t(`locale.${item.id}`)}
+            {item.name}
           </button>
         </li>
       ))}

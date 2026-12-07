@@ -1,8 +1,8 @@
 export const LOCALES = [
-  { id: "en", label: "EN", dir: "ltr" },
-  { id: "hi", label: "हिं", dir: "ltr" },
-  { id: "fr", label: "FR", dir: "ltr" },
-  { id: "ar", label: "ع", dir: "rtl" },
+  { id: "en", label: "EN", name: "English", dir: "ltr" },
+  { id: "hi", label: "हिं", name: "हिन्दी", dir: "ltr" },
+  { id: "fr", label: "FR", name: "Français", dir: "ltr" },
+  { id: "ar", label: "ع", name: "العربية", dir: "rtl" },
 ];
 
 export const MESSAGES = {
