@@ -25,10 +25,14 @@ function Entry({ term, icon, definition, footnote, diagram }) {
 export default function Glossery() {
   useEffect(() => {
     const meta = document.querySelector('meta[name="robots"]');
-    const previous = meta?.getAttribute("content");
+    const canonical = document.querySelector('link[rel="canonical"]');
+    const previousRobots = meta?.getAttribute("content");
+    const previousCanonical = canonical?.getAttribute("href");
     if (meta) meta.setAttribute("content", "noindex, nofollow, noarchive");
+    if (canonical) canonical.setAttribute("href", "https://maxx-on.com/glossery");
     return () => {
-      if (meta && previous) meta.setAttribute("content", previous);
+      if (meta && previousRobots) meta.setAttribute("content", previousRobots);
+      if (canonical && previousCanonical) canonical.setAttribute("href", previousCanonical);
     };
   }, []);
 

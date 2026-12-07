@@ -51,6 +51,15 @@
     <script>
       // Beat native hash scroll + session scroll restoration before React loads.
       try {
+        var hiddenPath = location.pathname.replace(/\/+$/, "") || "/";
+        if (hiddenPath === "/glossery" || hiddenPath === "/glossary") {
+          var robotsMeta = document.querySelector('meta[name="robots"]');
+          if (robotsMeta) robotsMeta.setAttribute("content", "noindex, nofollow, noarchive");
+          var canonicalLink = document.querySelector('link[rel="canonical"]');
+          if (canonicalLink) canonicalLink.setAttribute("href", "https://maxx-on.com/glossery");
+          var ogUrl = document.querySelector('meta[property="og:url"]');
+          if (ogUrl) ogUrl.setAttribute("content", "https://maxx-on.com/glossery");
+        }
         if ("scrollRestoration" in history) history.scrollRestoration = "manual";
         window.__maxxonHash = location.hash || "";
         if (location.hash) {
