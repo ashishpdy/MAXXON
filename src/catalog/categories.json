@@ -140,7 +140,7 @@
     },
     {
       "id": "useless",
-      "label": "Upcoming",
+      "label": "Extras / Spares",
       "kind": "audio-component",
       "schemaCategory": "Audio component",
       "banner": "/assets/banners/useless.png",
