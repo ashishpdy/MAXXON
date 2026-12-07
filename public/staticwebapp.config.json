@@ -1,6 +1,13 @@
 {
   "routes": [
     {
+      "route": "/admin",
+      "rewrite": "/index.html",
+      "headers": {
+        "X-Robots-Tag": "noindex, nofollow, noarchive"
+      }
+    },
+    {
       "route": "/glossery",
       "rewrite": "/index.html",
       "headers": {

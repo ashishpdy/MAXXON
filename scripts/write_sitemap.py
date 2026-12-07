@@ -2,7 +2,7 @@ import json
 from datetime import date
 from pathlib import Path
 
-origin = "https://yellow-pebble-06cc7ac10.azurestaticapps.net"
+origin = "https://maxx-on.com"
 today = date.today().isoformat()
 root = Path(__file__).resolve().parents[1]
 registry = json.loads((root / "src" / "catalog" / "categories.json").read_text(encoding="utf-8"))

@@ -1,6 +1,6 @@
 import { catalogLabels, flattenCatalog, joinEnglish } from "../catalog/registry.js";
 
-export const SITE_ORIGIN = "https://yellow-pebble-06cc7ac10.azurestaticapps.net";
+export const SITE_ORIGIN = "https://maxx-on.com";
 export const SITE_NAME = "MAXX-ON";
 export const ORG_NAME = "PARI PRO ACOUSTICS INDUSTRIES (MAXX-ON)";
 

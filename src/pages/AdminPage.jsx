@@ -118,6 +118,12 @@ export default function AdminPage() {
 
   useEffect(() => {
     document.title = "Admin | MAXX-ON";
+    const meta = document.querySelector('meta[name="robots"]');
+    const previous = meta?.getAttribute("content");
+    if (meta) meta.setAttribute("content", "noindex, nofollow, noarchive");
+    return () => {
+      if (meta && previous) meta.setAttribute("content", previous);
+    };
   }, []);
 
   useEffect(() => {
@@ -337,7 +343,6 @@ export default function AdminPage() {
       <div className="admin-shell">
         <form className="admin-login" onSubmit={signIn}>
           <h1>MAXX-ON admin</h1>
-          <p>Not linked from the public site. Password is the Function <code>ADMIN_SECRET</code>.</p>
           <label>
             Password
             <input
