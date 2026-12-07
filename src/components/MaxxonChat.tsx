@@ -1,10 +1,11 @@
 import { FormEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useCatalog } from "../catalog/CatalogProvider.jsx";
 import { navigate, productHref } from "../nav.js";
-import { askCatalogueChat } from "../chat/askChat";
+import { askCatalogueChat, type ChatTurn } from "../chat/askChat";
 import { buildWelcomeReply } from "../chat/searchCatalogue";
 import {
   CHAT_API_HISTORY,
+  CHAT_SESSION_KEY,
   CHAT_WINDOW_SIZE,
   loadChatSession,
   saveChatSession,
@@ -116,17 +117,39 @@ function AssistantBubble({
   );
 }
 
-export function MaxxonChat() {
+export function MaxxonChat({
+  sessionKey = CHAT_SESSION_KEY,
+  title = "Catalogue chat",
+  placeholder = "Ask about a SKU, wattage, or category",
+  welcomeText = "",
+  onOpenProduct,
+  ask = askCatalogueChat,
+}: {
+  sessionKey?: string;
+  title?: string;
+  placeholder?: string;
+  welcomeText?: string;
+  onOpenProduct?: (hit: CatalogueHit) => void;
+  ask?: (input: {
+    message: string;
+    history: ChatTurn[];
+    categories: Array<{ id: string; label?: string; catalog?: Record<string, unknown[]> }>;
+    loading?: boolean;
+  }) => Promise<AssistantReply>;
+} = {}) {
   const inputId = useId();
   const { categories, loading } = useCatalog();
   const threadRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const restored = useRef(loadChatSession());
+  const restored = useRef(loadChatSession(sessionKey));
   const welcomeSeeded = useRef(Boolean(restored.current?.messages.some((m) => m.id === "welcome")));
   const [open, setOpen] = useState(() => Boolean(restored.current?.open));
   const [draft, setDraft] = useState("");
   const [typing, setTyping] = useState(false);
-  const welcome = useMemo(() => buildWelcomeReply(categories), [categories]);
+  const welcome = useMemo(() => {
+    const base = buildWelcomeReply(categories);
+    return welcomeText ? { ...base, text: welcomeText } : base;
+  }, [categories, welcomeText]);
   const [messages, setMessages] = useState<ChatMessage[]>(
     () =>
       restored.current?.messages || [
@@ -153,8 +176,8 @@ export function MaxxonChat() {
   }, [loading, welcome]);
 
   useEffect(() => {
-    saveChatSession({ messages, open });
-  }, [messages, open]);
+    saveChatSession({ messages, open }, sessionKey);
+  }, [messages, open, sessionKey]);
 
   useEffect(() => {
     const node = threadRef.current;
@@ -170,6 +193,10 @@ export function MaxxonChat() {
   function openProduct(hit: CatalogueHit) {
     // Minimize only — keep the session thread for return/reopen.
     setOpen(false);
+    if (onOpenProduct) {
+      onOpenProduct(hit);
+      return;
+    }
     navigate(hit.href || productHref(hit.slug));
   }
 
@@ -191,7 +218,7 @@ export function MaxxonChat() {
     setDraft("");
     setTyping(true);
 
-    const reply = await askCatalogueChat({
+    const reply = await ask({
       message: value,
       history,
       categories,
@@ -216,7 +243,7 @@ export function MaxxonChat() {
           <header className="maxxon-chat-header">
             <div>
               <p className="maxxon-chat-kicker">MAXX-ON</p>
-              <h2 className="maxxon-chat-title">Catalogue chat</h2>
+              <h2 className="maxxon-chat-title">{title}</h2>
             </div>
             <button type="button" className="maxxon-chat-close" onClick={() => setOpen(false)}>
               Minimize
@@ -254,7 +281,7 @@ export function MaxxonChat() {
               className="maxxon-chat-input"
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
-              placeholder="Ask about a SKU, wattage, or category"
+              placeholder={placeholder}
               autoComplete="off"
               disabled={typing}
             />

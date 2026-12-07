@@ -29,9 +29,9 @@ export function trimChatMessages(messages: ChatMessage[], limit = CHAT_WINDOW_SI
   return welcome ? [welcome, ...kept] : kept;
 }
 
-export function loadChatSession(): ChatSessionState | null {
+export function loadChatSession(storageKey = CHAT_SESSION_KEY): ChatSessionState | null {
   try {
-    const raw = sessionStorage.getItem(CHAT_SESSION_KEY);
+    const raw = sessionStorage.getItem(storageKey);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<ChatSessionState>;
     const messages = Array.isArray(parsed.messages) ? parsed.messages.filter(isChatMessage) : [];
@@ -45,13 +45,13 @@ export function loadChatSession(): ChatSessionState | null {
   }
 }
 
-export function saveChatSession(state: ChatSessionState): void {
+export function saveChatSession(state: ChatSessionState, storageKey = CHAT_SESSION_KEY): void {
   try {
     const payload: ChatSessionState = {
       open: Boolean(state.open),
       messages: trimChatMessages(state.messages),
     };
-    sessionStorage.setItem(CHAT_SESSION_KEY, JSON.stringify(payload));
+    sessionStorage.setItem(storageKey, JSON.stringify(payload));
   } catch {
     /* ignore quota / private mode */
   }

@@ -12,7 +12,7 @@ const CATEGORY_ALIASES: Record<string, string[]> = {
   horns: ["horn", "horns", "driver", "drivers"],
   "pa-systems": ["pa", "pasystem", "pa system", "pa-systems", "portable pa", "megaphone"],
   stands: ["stand", "stands", "mic stand", "tripod"],
-  useless: ["useless", "diaphragm", "diaphragms", "driver unit", "driver units"],
+  useless: ["useless", "upcoming", "extras", "spares", "extra", "spare", "diaphragm", "diaphragms", "driver unit", "driver units"],
 };
 
 function normalize(value: unknown): string {

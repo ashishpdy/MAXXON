@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { apiUrl } from "../api.js";
 import { useCatalog } from "../catalog/CatalogProvider.jsx";
 import { flattenAllProducts, productImages } from "../catalog/registry.js";
+import { answerAdminChat } from "../chat/adminAsk";
+import { MaxxonChat } from "../components/MaxxonChat";
 import { navigate, productHref } from "../nav.js";
 
 const STORAGE_KEY = "maxxon-admin-key";
@@ -561,6 +563,14 @@ export default function AdminPage() {
           )}
         </main>
       </div>
+      <MaxxonChat
+        sessionKey="maxxon:admin-chat-session"
+        title="Admin chat"
+        placeholder="Find a model, or products with no photo"
+        welcomeText="Ask for a model, or which products have no photo or no specs. A result opens in the editor."
+        ask={answerAdminChat}
+        onOpenProduct={(hit) => setSelectedSlug(hit.slug)}
+      />
     </div>
   );
 }
