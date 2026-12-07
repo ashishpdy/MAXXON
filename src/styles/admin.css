@@ -215,6 +215,56 @@
   padding: 1.25rem clamp(1rem, 3vw, 2rem) 3rem;
 }
 
+.admin-queue {
+  display: grid;
+  gap: 0.65rem;
+  margin-bottom: 1.25rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--line);
+  max-width: 42rem;
+}
+
+.admin-queue h2,
+.admin-queue summary {
+  margin: 0;
+  font-family: var(--font-display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-size: 0.95rem;
+}
+
+.admin-queue ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.admin-queue li {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.admin-queue li button:first-child {
+  display: grid;
+  gap: 0.15rem;
+  text-align: left;
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+.admin-queue li span,
+.admin-queue summary {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.admin-queue-actions {
+  display: flex;
+  gap: 0.45rem;
+}
+
 .admin-editor form {
   display: grid;
   gap: 0.9rem;

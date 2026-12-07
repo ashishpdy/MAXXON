@@ -7,6 +7,7 @@ import { MaxxonChat } from "../components/MaxxonChat";
 import { navigate, productHref } from "../nav.js";
 
 const STORAGE_KEY = "maxxon-admin-key";
+const NAME_KEY = "maxxon-editor-name";
 
 function adminProductFromUrl() {
   return new URLSearchParams(window.location.search).get("p") || "";
@@ -65,6 +66,32 @@ function draftFrom(product) {
   };
 }
 
+function productWithPatch(product, patch) {
+  if (!patch) return product;
+  const next = { ...product };
+  if (patch.sku != null) next.sku = patch.sku;
+  if (patch.model != null) next.model = patch.model;
+  if (patch.wattage != null) next.wattage = patch.wattage;
+  if (patch.description != null) next.description = patch.description;
+  if (patch.features != null) next.features = patch.features;
+  if (patch.specs != null) next.specs = patch.specs;
+  if (patch.family != null) next.family = patch.family;
+  if (patch.sortIndex != null) next.sortIndex = patch.sortIndex;
+  if (Array.isArray(patch.urls)) {
+    next.image_front = patch.urls[0] || "";
+    next.image_back = patch.urls[1] || "";
+    next.images = patch.urls.slice(2);
+  }
+  return next;
+}
+
+function formatWhen(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString();
+}
+
 async function putBlob(uploadUrl, file, contentType) {
   const response = await fetch(uploadUrl, {
     method: "PUT",
@@ -102,8 +129,11 @@ export default function AdminPage() {
   const [draft, setDraft] = useState(null);
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
+  const [editorName, setEditorName] = useState(() => sessionStorage.getItem(NAME_KEY) || "");
+  const [changes, setChanges] = useState({ pending: [], history: [] });
 
   const selected = products.find((item) => item.slug === selectedSlug) || null;
+  const pendingForSelected = changes.pending.find((item) => item.slug === selectedSlug) || null;
   const canReorderList = Boolean(categoryId) && !query.trim();
   const visible = useMemo(() => {
     const filtered = products.filter((item) => {
@@ -134,8 +164,8 @@ export default function AdminPage() {
 
   useEffect(() => {
     const product = products.find((item) => item.slug === selectedSlug);
-    if (product) setDraft(draftFrom(product));
-  }, [selectedSlug, products]);
+    if (product) setDraft(draftFrom(productWithPatch(product, pendingForSelected?.patch)));
+  }, [selectedSlug, products, pendingForSelected?.id, pendingForSelected?.createdAt]);
 
   async function staffFetch(path, options = {}) {
     const response = await fetch(apiUrl(path), {
@@ -180,19 +210,41 @@ export default function AdminPage() {
     setAuthed(false);
     setSelectedSlug("");
     setDraft(null);
+    setStatus("");
+    setChanges({ pending: [], history: [] });
   }
+
+  async function loadChanges() {
+    const payload = await staffFetch("/api/staff/changes");
+    setChanges({
+      pending: Array.isArray(payload.pending) ? payload.pending : [],
+      history: Array.isArray(payload.history) ? payload.history : [],
+    });
+  }
+
+  useEffect(() => {
+    if (!authed) return;
+    loadChanges().catch((err) => setStatus(err.message || "Could not load the approval queue."));
+  }, [authed]);
 
   async function save(event) {
     event.preventDefault();
     if (!selected || !draft) return;
+    const name = editorName.trim();
+    if (!name) {
+      setStatus("Enter your name before submitting.");
+      return;
+    }
     setStatus("");
     setBusy(true);
     try {
+      sessionStorage.setItem(NAME_KEY, name);
       await staffFetch(`/api/staff/product/${encodeURIComponent(selected.slug)}`, {
         method: "PUT",
         body: JSON.stringify({
           slug: selected.slug,
           categoryId: selected.category,
+          editorName: name,
           sku: draft.sku,
           model: draft.model,
           wattage: draft.wattage,
@@ -204,34 +256,28 @@ export default function AdminPage() {
           sortIndex: draft.sortIndex === "" ? undefined : Number(draft.sortIndex),
         }),
       });
-      await reload();
-      setStatus("Saved. Live site will show this on refresh.");
+      await loadChanges();
+      setStatus("Submitted. The live page stays as it is until this is approved.");
     } catch (err) {
-      setStatus(err.message || "Save failed.");
+      setStatus(err.message || "Submit failed.");
     } finally {
       setBusy(false);
     }
   }
 
-  async function persistGallery(urls, message) {
-    if (!selected) return;
+  async function decide(changeId, decision) {
     setBusy(true);
     setStatus("");
     try {
-      const payload = await staffFetch(`/api/staff/product/${encodeURIComponent(selected.slug)}`, {
-        method: "PUT",
-        body: JSON.stringify({
-          slug: selected.slug,
-          categoryId: selected.category,
-          urls,
-        }),
+      await staffFetch(`/api/staff/changes/${encodeURIComponent(changeId)}`, {
+        method: "POST",
+        body: JSON.stringify({ decision }),
       });
-      const nextUrls = productImages(payload.product) || urls;
-      setDraft((current) => (current ? { ...current, gallery: nextUrls } : current));
-      await reload();
-      setStatus(message);
+      if (decision === "approve") await reload();
+      await loadChanges();
+      setStatus(decision === "approve" ? "Approved. The live page will show it on refresh." : "Rejected. The live page is unchanged.");
     } catch (err) {
-      setStatus(err.message || "Image update failed.");
+      setStatus(err.message || "Could not update that change.");
     } finally {
       setBusy(false);
     }
@@ -262,18 +308,8 @@ export default function AdminPage() {
       const urls = [...currentGallery, ticket.url].filter(
         (src, index, list) => src && list.indexOf(src) === index
       );
-      const payload = await staffFetch(`/api/staff/product/${encodeURIComponent(selected.slug)}`, {
-        method: "PUT",
-        body: JSON.stringify({
-          slug: selected.slug,
-          categoryId: selected.category,
-          urls,
-        }),
-      });
-      const nextUrls = productImages(payload.product) || urls;
-      setDraft((current) => (current ? { ...current, gallery: nextUrls } : current));
-      await reload();
-      setStatus(`Image added (${nextUrls.length} total).`);
+      setDraft((current) => (current ? { ...current, gallery: urls } : current));
+      setStatus("Photo added. Submit for approval to publish it.");
     } catch (err) {
       setStatus(err.message || "Upload failed.");
     } finally {
@@ -287,14 +323,14 @@ export default function AdminPage() {
     const urls = moveItem(draft.gallery, index, direction);
     if (urls === draft.gallery) return;
     setDraft({ ...draft, gallery: urls });
-    persistGallery(urls, "Image order saved.");
+    setStatus("Photo order changed. Submit for approval to publish it.");
   }
 
   function removeGallery(index) {
     if (!draft) return;
     const urls = draft.gallery.filter((_, itemIndex) => itemIndex !== index);
     setDraft({ ...draft, gallery: urls });
-    persistGallery(urls, "Image removed from product.");
+    setStatus("Photo removed from the draft. Submit for approval to publish it.");
   }
 
   async function moveProductInFamily(slug, direction) {
@@ -393,7 +429,7 @@ export default function AdminPage() {
             ))}
           </select>
           {canReorderList ? (
-            <p className="admin-hint">Up / down reorders within a family.</p>
+            <p className="admin-hint">Up / down reorders the live list immediately.</p>
           ) : (
             <p className="admin-hint">Pick one category (clear search) to reorder.</p>
           )}
@@ -409,6 +445,7 @@ export default function AdminPage() {
                   <strong>{item.sku || item.slug}</strong>
                   <span>
                     {item.family} · {item.model}
+                    {changes.pending.some((change) => change.slug === item.slug) ? " · pending" : ""}
                   </span>
                 </button>
                 {canReorderList ? (
@@ -437,6 +474,49 @@ export default function AdminPage() {
         </aside>
 
         <main className="admin-editor">
+          <section className="admin-queue">
+            <h2>Waiting for approval</h2>
+            {changes.pending.length ? (
+              <ul>
+                {changes.pending.map((change) => (
+                  <li key={change.id}>
+                    <button type="button" onClick={() => setSelectedSlug(change.slug)}>
+                      <strong>{change.sku || change.slug}</strong>
+                      <span>
+                        {(change.summary || []).join(", ")} · {change.editorName} · {formatWhen(change.createdAt)}
+                      </span>
+                    </button>
+                    <div className="admin-queue-actions">
+                      <button type="button" disabled={busy} onClick={() => decide(change.id, "approve")}>
+                        Approve
+                      </button>
+                      <button type="button" disabled={busy} onClick={() => decide(change.id, "reject")}>
+                        Reject
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="admin-hint">No edits waiting.</p>
+            )}
+            {status ? <p className="admin-status">{status}</p> : null}
+            {changes.history.length ? (
+              <details>
+                <summary>Recent decisions</summary>
+                <ul>
+                  {changes.history.map((change) => (
+                    <li key={change.id}>
+                      <strong>{change.sku || change.slug}</strong>
+                      <span>
+                        {change.status} · {(change.summary || []).join(", ")} · {change.editorName} · {formatWhen(change.decidedAt)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ) : null}
+          </section>
           {!draft || !selected ? (
             <p className="admin-empty">Pick a product. Upload photos in the image strip; first image is the card.</p>
           ) : (
@@ -501,7 +581,7 @@ export default function AdminPage() {
 
               <fieldset className="admin-gallery">
                 <legend>Images</legend>
-                <p className="admin-hint">First image is the product card. Upload, then use ↑ ↓ to order. Changes save immediately.</p>
+                <p className="admin-hint">First image is the product card. Photos stay on this form until you submit them for approval.</p>
                 <div className="admin-gallery-strip">
                   {draft.gallery.length ? (
                     draft.gallery.map((src, index) => (
@@ -555,10 +635,23 @@ export default function AdminPage() {
                   onChange={(event) => setDraft({ ...draft, sortIndex: event.target.value })}
                 />
               </label>
+              <label>
+                Your name
+                <input
+                  value={editorName}
+                  maxLength={60}
+                  required
+                  onChange={(event) => setEditorName(event.target.value)}
+                />
+              </label>
+              {pendingForSelected ? (
+                <p className="admin-hint">
+                  A change from {pendingForSelected.editorName} is waiting. Submitting again replaces that pending edit.
+                </p>
+              ) : null}
               <button type="submit" disabled={busy}>
-                {busy ? "Working…" : "Save to Cosmos"}
+                {busy ? "Working…" : "Submit for approval"}
               </button>
-              {status ? <p className="admin-status">{status}</p> : null}
             </form>
           )}
         </main>

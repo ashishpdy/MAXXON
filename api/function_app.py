@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import unquote, urlparse
 
 import azure.functions as func
-from azure.cosmos import CosmosClient, exceptions
+from azure.cosmos import CosmosClient, PartitionKey, exceptions
 from azure.storage.blob import (
     BlobSasPermissions,
     BlobServiceClient,
@@ -69,6 +69,14 @@ def _products():
 def _meta():
     database = _client().get_database_client(os.environ.get("COSMOS_DATABASE", "maxxon"))
     return database.get_container_client("meta")
+
+
+def _changes():
+    database = _client().get_database_client(os.environ.get("COSMOS_DATABASE", "maxxon"))
+    return database.create_container_if_not_exists(
+        id="changes",
+        partition_key=PartitionKey(path="/id"),
+    )
 
 
 def _json(payload, status=200):
@@ -204,6 +212,121 @@ def apply_image_list(doc, urls):
     doc["image_back"] = cleaned[1] if len(cleaned) > 1 else ""
     doc["images"] = cleaned[2:]
     return doc
+
+
+def _clean_urls(value):
+    cleaned = []
+    for item in value or []:
+        text = str(item or "").strip()
+        if text and text not in cleaned:
+            cleaned.append(text)
+    return cleaned
+
+
+def _diff_labels(doc, body):
+    labels = []
+    if "sku" in body and str(body.get("sku") or "").strip() != str(doc.get("sku") or "").strip():
+        labels.append("SKU")
+    if "model" in body and str(body.get("model") or "").strip() != str(doc.get("model") or "").strip():
+        labels.append("Model")
+    if "wattage" in body and str(body.get("wattage") or "").strip() != str(doc.get("wattage") or "").strip():
+        labels.append("Wattage")
+    if "description" in body and str(body.get("description") or "").strip() != str(doc.get("description") or "").strip():
+        labels.append("Description")
+    if "features" in body and _string_list(body.get("features")) != _string_list(doc.get("features") or []):
+        labels.append("Features")
+    if "specs" in body and isinstance(body.get("specs"), dict):
+        current = {
+            str(key).strip(): "" if value is None else str(value)
+            for key, value in (doc.get("specs") or {}).items()
+            if str(key).strip()
+        }
+        proposed = {
+            str(key).strip(): "" if value is None else str(value)
+            for key, value in body["specs"].items()
+            if str(key).strip()
+        }
+        if current != proposed:
+            labels.append("Specs")
+    if "family" in body:
+        family = str(body.get("family") or "").strip()
+        if family and family != str(doc.get("family") or ""):
+            labels.append("Family")
+    if "sortIndex" in body:
+        try:
+            proposed_index = int(body.get("sortIndex"))
+        except (TypeError, ValueError):
+            proposed_index = None
+        if proposed_index is not None and proposed_index != int(doc.get("sortIndex") or 0):
+            labels.append("Order")
+    if "urls" in body and isinstance(body.get("urls"), list):
+        if _clean_urls(body.get("urls")) != product_image_list(doc):
+            labels.append("Photos")
+    return labels
+
+
+def _public_change(item):
+    return {
+        "id": item.get("id"),
+        "slug": item.get("slug"),
+        "categoryId": item.get("categoryId"),
+        "sku": item.get("sku"),
+        "model": item.get("model"),
+        "editorName": item.get("editorName"),
+        "createdAt": item.get("createdAt"),
+        "decidedAt": item.get("decidedAt") or "",
+        "status": item.get("status"),
+        "summary": item.get("summary") or [],
+        "patch": item.get("patch") or {},
+    }
+
+
+def _queue_change(doc, body):
+    name = str(body.get("editorName") or "").strip()
+    if not name:
+        raise ValueError("Your name is required.")
+    if len(name) > 60:
+        raise ValueError("Name must be 60 characters or fewer.")
+    summary = _diff_labels(doc, body)
+    if not summary:
+        raise ValueError("Nothing changed.")
+    patch_keys = ("sku", "model", "wattage", "description", "features", "specs", "family", "sortIndex", "urls")
+    patch = {key: body[key] for key in patch_keys if key in body}
+    now = datetime.now(timezone.utc).isoformat()
+    slug = doc.get("id") or doc.get("slug")
+    container = _changes()
+    existing = list(
+        container.query_items(
+            query="SELECT * FROM c WHERE c.slug = @slug AND c.status = 'pending'",
+            parameters=[{"name": "@slug", "value": slug}],
+            enable_cross_partition_query=True,
+        )
+    )
+    if existing:
+        item = existing[0]
+        item["editorName"] = name
+        item["createdAt"] = now
+        item["summary"] = summary
+        item["patch"] = patch
+        item["sku"] = doc.get("sku") or ""
+        item["model"] = doc.get("model") or ""
+        container.replace_item(item=item["id"], body=item)
+        return item
+    item = {
+        "id": uuid.uuid4().hex,
+        "slug": slug,
+        "categoryId": doc.get("categoryId") or "",
+        "sku": doc.get("sku") or "",
+        "model": doc.get("model") or "",
+        "editorName": name,
+        "createdAt": now,
+        "decidedAt": "",
+        "status": "pending",
+        "summary": summary,
+        "patch": patch,
+    }
+    container.create_item(item)
+    return item
 
 
 def apply_product_patch(doc, body):
@@ -361,15 +484,6 @@ def upload_product_image(category_id, slug, filename, content_type, raw_bytes):
     return blob.url
 
 
-def _append_image_url(doc, url):
-    urls = product_image_list(doc)
-    text = str(url or "").strip()
-    if text and text not in urls:
-        urls.append(text)
-    apply_image_list(doc, urls)
-    return urls
-
-
 @app.route(route="catalogue", methods=["GET", "OPTIONS"])
 def catalogue(req: func.HttpRequest) -> func.HttpResponse:
     if req.method == "OPTIONS":
@@ -449,9 +563,64 @@ def admin_product(req: func.HttpRequest) -> func.HttpResponse:
     doc = _find_product(slug, category_id)
     if not doc:
         return _json({"error": f"Product not found ({slug})."}, 404)
-    updated = apply_product_patch(doc, body)
-    _products().replace_item(item=updated, body=updated)
-    return _json({"ok": True, "product": _public_product(updated)})
+    try:
+        change = _queue_change(doc, body)
+    except ValueError as exc:
+        return _json({"error": str(exc)}, 400)
+    return _json({"ok": True, "pending": True, "change": _public_change(change)})
+
+
+@app.route(route="staff/changes", methods=["GET", "OPTIONS"])
+def admin_changes(req: func.HttpRequest) -> func.HttpResponse:
+    if req.method == "OPTIONS":
+        return func.HttpResponse(status_code=204, headers=CORS_HEADERS)
+    if not _authorized(req):
+        return _json({"error": "Unauthorized."}, 401)
+    rows = list(
+        _changes().query_items(
+            query="SELECT * FROM c",
+            enable_cross_partition_query=True,
+        )
+    )
+    pending = [_public_change(item) for item in rows if item.get("status") == "pending"]
+    history = [_public_change(item) for item in rows if item.get("status") in ("approved", "rejected")]
+    pending.sort(key=lambda item: item.get("createdAt") or "", reverse=True)
+    history.sort(key=lambda item: item.get("decidedAt") or item.get("createdAt") or "", reverse=True)
+    return _json({"pending": pending, "history": history[:20]})
+
+
+@app.route(route="staff/changes/{change_id}", methods=["POST", "OPTIONS"])
+def admin_change_decision(req: func.HttpRequest) -> func.HttpResponse:
+    if req.method == "OPTIONS":
+        return func.HttpResponse(status_code=204, headers=CORS_HEADERS)
+    if not _authorized(req):
+        return _json({"error": "Unauthorized."}, 401)
+    change_id = unquote(req.route_params.get("change_id") or "").strip()
+    if not change_id:
+        return _json({"error": "change id is required."}, 400)
+    try:
+        body = req.get_json()
+    except ValueError:
+        return _json({"error": "Expected JSON."}, 400)
+    decision = str((body or {}).get("decision") or "").strip().lower()
+    if decision not in ("approve", "reject"):
+        return _json({"error": "decision must be approve or reject."}, 400)
+    try:
+        item = _changes().read_item(item=change_id, partition_key=change_id)
+    except exceptions.CosmosResourceNotFoundError:
+        return _json({"error": "Change not found."}, 404)
+    if item.get("status") != "pending":
+        return _json({"error": "That change is already decided."}, 400)
+    if decision == "approve":
+        doc = _find_product(item.get("slug") or "", item.get("categoryId") or "")
+        if not doc:
+            return _json({"error": "Product not found."}, 404)
+        updated = apply_product_patch(doc, item.get("patch") or {})
+        _products().replace_item(item=updated, body=updated)
+    item["status"] = "approved" if decision == "approve" else "rejected"
+    item["decidedAt"] = datetime.now(timezone.utc).isoformat()
+    _changes().replace_item(item=item["id"], body=item)
+    return _json({"ok": True, "change": _public_change(item)})
 
 
 @app.route(route="staff/product/{slug}/images", methods=["POST", "OPTIONS"])
@@ -496,18 +665,18 @@ def admin_product_images(req: func.HttpRequest) -> func.HttpResponse:
             return _json({"error": "url is required."}, 400)
         existing = body.get("existing")
         if isinstance(existing, list):
-            urls = []
-            for item in existing:
-                text = str(item or "").strip()
-                if text and text not in urls:
-                    urls.append(text)
+            urls = _clean_urls(existing)
             if url not in urls:
                 urls.append(url)
-            apply_image_list(doc, urls)
         else:
-            urls = _append_image_url(doc, url)
-        _products().replace_item(item=doc, body=doc)
-        return _json({"ok": True, "url": url, "urls": product_image_list(doc), "product": _public_product(doc)})
+            urls = product_image_list(doc)
+            if url not in urls:
+                urls.append(url)
+        try:
+            change = _queue_change(doc, {"urls": urls, "editorName": body.get("editorName")})
+        except ValueError as exc:
+            return _json({"error": str(exc)}, 400)
+        return _json({"ok": True, "pending": True, "url": url, "urls": urls, "change": _public_change(change)})
 
     if action == "upload":
         content_type = _normalize_content_type(body.get("contentType"), body.get("filename") or "image.jpg")
@@ -526,16 +695,23 @@ def admin_product_images(req: func.HttpRequest) -> func.HttpResponse:
             return _json({"error": str(exc)}, 400)
         except Exception as exc:  # noqa: BLE001
             return _json({"error": f"Upload failed: {exc}"}, 500)
-        urls = _append_image_url(doc, url)
-        _products().replace_item(item=doc, body=doc)
-        return _json({"ok": True, "url": url, "urls": urls, "product": _public_product(doc)})
+        urls = product_image_list(doc)
+        if url not in urls:
+            urls.append(url)
+        try:
+            change = _queue_change(doc, {"urls": urls, "editorName": body.get("editorName")})
+        except ValueError as exc:
+            return _json({"error": str(exc)}, 400)
+        return _json({"ok": True, "pending": True, "url": url, "urls": urls, "change": _public_change(change)})
 
     if action == "set":
         if "urls" not in body or not isinstance(body.get("urls"), list):
             return _json({"error": "urls array is required for set."}, 400)
-        apply_image_list(doc, body.get("urls") or [])
-        _products().replace_item(item=doc, body=doc)
-        return _json({"ok": True, "urls": product_image_list(doc), "product": _public_product(doc)})
+        try:
+            change = _queue_change(doc, {"urls": body.get("urls") or [], "editorName": body.get("editorName")})
+        except ValueError as exc:
+            return _json({"error": str(exc)}, 400)
+        return _json({"ok": True, "pending": True, "urls": _clean_urls(body.get("urls")), "change": _public_change(change)})
 
     return _json({"error": "action must be ticket, attach, upload, or set."}, 400)
 
