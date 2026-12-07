@@ -10,6 +10,7 @@ import SiteHeader from "./components/SiteHeader.jsx";
 import { useI18n } from "./i18n/I18nProvider.jsx";
 import JsonLd from "./seo/JsonLd.jsx";
 import { useCatalog } from "./catalog/CatalogProvider.jsx";
+import { categoryHash, categoryIdFromHash } from "./catalog/categoryLink.js";
 import { familyTitle, flattenAllProducts, groupCatalog } from "./catalog/registry.js";
 import { navigate, productHref } from "./nav.js";
 
@@ -59,7 +60,8 @@ function cssVarPx(name, fallback) {
 }
 
 function setCategoryHash(id) {
-  const next = id ? `/#${id}` : "/";
+  const hash = id ? categoryHash(id) : "";
+  const next = hash ? `/#${hash}` : "/";
   const current = `${window.location.pathname.replace(/\/+$/, "") || "/"}${window.location.search}${window.location.hash}`;
   if (current === next) return;
   window.history.replaceState(null, "", next);
@@ -68,9 +70,9 @@ function setCategoryHash(id) {
 function CategorySection({ category, onOpen, flippedSku, onFlip, t }) {
   const families = groupCatalog(category.catalog, category.familyGroups);
   return (
-    <section id={category.id} className="category-section" aria-labelledby={`${category.id}-title`}>
+    <section id={categoryHash(category.id)} className="category-section" aria-labelledby={`${categoryHash(category.id)}-title`}>
       <CategoryBanner
-        id={`${category.id}-title`}
+        id={`${categoryHash(category.id)}-title`}
         title={t(category.titleKey)}
         subtitle={t(category.subtitleKey)}
         image={category.banner}
@@ -182,7 +184,7 @@ export default function App() {
 
       let current = categories[0]?.id || "";
       for (const cat of categories) {
-        const section = document.querySelector(`section.category-section#${CSS.escape(cat.id)}`);
+        const section = document.querySelector(`section.category-section#${CSS.escape(categoryHash(cat.id))}`);
         if (!section) continue;
         const rect = section.getBoundingClientRect();
         if (rect.top <= mark && rect.bottom > mark) {
@@ -296,14 +298,17 @@ export default function App() {
       navigate(productHref(productHit.slug));
       return true;
     }
-    if (!categories.some((cat) => cat.id === hash) && hash !== "categories" && hash !== "catalogue") {
+    const categoryId = categoryIdFromHash(hash);
+    const knownCategory = categories.some((cat) => cat.id === categoryId);
+    if (!knownCategory && hash !== "categories" && hash !== "catalogue") {
       return false;
     }
-    spyLockRef.current = hash;
-    if (hash !== "categories" && hash !== "catalogue") setActiveCategory(hash);
-    setCategoryHash(hash === "categories" || hash === "catalogue" ? "" : hash);
+    const target = knownCategory ? categoryId : hash;
+    spyLockRef.current = target;
+    if (knownCategory) setActiveCategory(categoryId);
+    setCategoryHash(knownCategory ? categoryId : "");
 
-    const pin = (scrollBehavior) => scrollBeneathHeader(hash, scrollBehavior);
+    const pin = (scrollBehavior) => scrollBeneathHeader(knownCategory ? categoryHash(categoryId) : hash, scrollBehavior);
     pin(behavior);
     // Re-pin after layout settles (banner/images above can shift the target).
     window.requestAnimationFrame(() => {
@@ -313,7 +318,7 @@ export default function App() {
     });
 
     window.clearTimeout(spyLockTimerRef.current);
-    const unlock = () => clearSpyLock(hash);
+    const unlock = () => clearSpyLock(target);
     if (behavior === "smooth" && "onscrollend" in window) {
       window.addEventListener("scrollend", unlock, { once: true });
       spyLockTimerRef.current = window.setTimeout(unlock, 2000);
@@ -322,6 +327,18 @@ export default function App() {
     }
     return true;
   }
+
+  useEffect(() => {
+    function onHashChange() {
+      const raw = window.location.hash.replace(/^#/, "");
+      if (!raw || raw === "categories" || raw === "catalogue") return;
+      const id = categoryIdFromHash(raw);
+      if (!categories.some((cat) => cat.id === id)) return;
+      if (categoryHash(id) !== raw) goToHash(raw, "auto");
+    }
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, [categories]);
 
   useEffect(() => {
     if (loading || !categories.length) return;
@@ -387,7 +404,7 @@ export default function App() {
   }
 
   function openProduct(slug) {
-    const fromHash = window.location.hash.replace(/^#/, "");
+    const fromHash = categoryIdFromHash(window.location.hash.replace(/^#/, ""));
     const category =
       (activeCategory && categories.some((cat) => cat.id === activeCategory) && activeCategory) ||
       (categories.some((cat) => cat.id === fromHash) && fromHash) ||

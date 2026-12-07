@@ -13,7 +13,8 @@ for cat_id in category_ids:
     json_path = root / "src" / "styles" / f"{cat_id}.json"
     if not json_path.exists():
         continue
-    urls.append((f"/#{cat_id}", "0.9", "weekly"))
+    public_hash = "extras" if cat_id == "useless" else cat_id
+    urls.append((f"/#{public_hash}", "0.9", "weekly"))
     data = json.loads(json_path.read_text(encoding="utf-8"))
     for items in data.values():
         for product in items:

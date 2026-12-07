@@ -1,3 +1,4 @@
+import { categoryHash } from "../catalog/categoryLink.js";
 import { flattenCatalog } from "../catalog/registry.js";
 import { useCatalog } from "../catalog/CatalogProvider.jsx";
 import {
@@ -86,7 +87,7 @@ export default function JsonLd() {
       },
       ...categoryProducts.flatMap(({ products }) => products.map(productSchema)),
       ...categoryProducts.map(({ cat, products }) =>
-        itemListSchema(`${cat.id}-list`, `${SITE_NAME} ${cat.label.toLowerCase()}`, products)
+        itemListSchema(`${categoryHash(cat.id)}-list`, `${SITE_NAME} ${cat.label.toLowerCase()}`, products)
       ),
     ],
   };

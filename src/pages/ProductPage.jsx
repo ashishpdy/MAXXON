@@ -3,6 +3,7 @@ import SiteHeader from "../components/SiteHeader.jsx";
 import SpecTable from "../components/SpecTable.jsx";
 import Footer from "../components/Footer.jsx";
 import { useCatalog } from "../catalog/CatalogProvider.jsx";
+import { categoryHash } from "../catalog/categoryLink.js";
 import { familyTitle, findProductBySlug, productImages } from "../catalog/registry.js";
 import { useI18n } from "../i18n/I18nProvider.jsx";
 import { navigate } from "../nav.js";
@@ -92,7 +93,7 @@ export default function ProductPage({ slug }) {
     } catch {
       /* ignore */
     }
-    navigate(`/#${id}`);
+    navigate(`/#${categoryHash(id)}`);
   }
 
   const currentImage = images[activeIndex] || "";
@@ -128,7 +129,7 @@ export default function ProductPage({ slug }) {
             <p className="product-back-row">
               <a
                 className="product-back"
-                href={`/#${category.id}`}
+                href={`/#${categoryHash(category.id)}`}
                 onClick={(event) => {
                   event.preventDefault();
                   goToCategory(category.id);
