@@ -571,13 +571,6 @@ a {
   outline: none;
 }
 
-.footer-note {
-  width: min(1200px, 100%);
-  margin: 1.5rem auto 0;
-  color: var(--muted);
-  font-size: 0.85rem;
-}
-
 .scroll-up {
   position: fixed;
   top: calc(50% - 1.5rem);

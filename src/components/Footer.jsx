@@ -44,7 +44,6 @@ export default function Footer() {
           <img src="/assets/badges/trademark-uae.png" alt="MAXX-ON UAE trademark" />
         </div>
       </div>
-      <p className="footer-note">{t("footer.note")}</p>
     </footer>
   );
 }
