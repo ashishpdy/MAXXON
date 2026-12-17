@@ -1,5 +1,7 @@
-import { FormEvent, useEffect, useId, useMemo, useRef, useState } from "react";
+import { FormEvent, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useCatalog } from "../catalog/CatalogProvider.jsx";
+import { useI18n } from "../i18n/I18nProvider.jsx";
+import InquiryForm from "./InquiryForm.jsx";
 import { navigate, productHref } from "../nav.js";
 import { askCatalogueChat, type ChatTurn } from "../chat/askChat";
 import { buildWelcomeReply } from "../chat/searchCatalogue";
@@ -124,6 +126,7 @@ export function MaxxonChat({
   welcomeText = "",
   onOpenProduct,
   ask = askCatalogueChat,
+  showInquiry = false,
 }: {
   sessionKey?: string;
   title?: string;
@@ -136,7 +139,9 @@ export function MaxxonChat({
     categories: Array<{ id: string; label?: string; catalog?: Record<string, unknown[]> }>;
     loading?: boolean;
   }) => Promise<AssistantReply>;
+  showInquiry?: boolean;
 } = {}) {
+  const { t } = useI18n();
   const inputId = useId();
   const { categories, loading } = useCatalog();
   const threadRef = useRef<HTMLDivElement | null>(null);
@@ -144,6 +149,8 @@ export function MaxxonChat({
   const restored = useRef(loadChatSession(sessionKey));
   const welcomeSeeded = useRef(Boolean(restored.current?.messages.some((m) => m.id === "welcome")));
   const [open, setOpen] = useState(() => Boolean(restored.current?.open));
+  const [inquiryOpen, setInquiryOpen] = useState(false);
+  const closeInquiry = useCallback(() => setInquiryOpen(false), []);
   const [draft, setDraft] = useState("");
   const [typing, setTyping] = useState(false);
   const welcome = useMemo(() => {
@@ -189,6 +196,11 @@ export function MaxxonChat({
     if (!open) return;
     inputRef.current?.focus();
   }, [open]);
+
+  function openInquiryPanel() {
+    setOpen(false);
+    setInquiryOpen(true);
+  }
 
   function openProduct(hit: CatalogueHit) {
     // Minimize only — keep the session thread for return/reopen.
@@ -236,8 +248,11 @@ export function MaxxonChat({
     void sendMessage(draft);
   }
 
+  const dockOpen = open || inquiryOpen;
+
   return (
-    <div className={`maxxon-chat-dock${open ? " is-open" : ""}`}>
+    <div className={`maxxon-chat-dock${dockOpen ? " is-open" : ""}`}>
+      {inquiryOpen ? <InquiryForm onClose={closeInquiry} /> : null}
       {open ? (
         <section className="maxxon-chat" aria-label="MAXX-ON catalogue assistant">
           <header className="maxxon-chat-header">
@@ -271,6 +286,12 @@ export function MaxxonChat({
             </div>
           </div>
 
+          {showInquiry ? (
+            <button type="button" className="maxxon-chat-inquire" onClick={openInquiryPanel}>
+              {t("inquiry.chatOption")}
+            </button>
+          ) : null}
+
           <form className="maxxon-chat-composer" onSubmit={send}>
             <label className="visually-hidden" htmlFor={inputId}>
               Ask about the catalogue
@@ -292,14 +313,29 @@ export function MaxxonChat({
         </section>
       ) : null}
 
-      <button
-        type="button"
-        className="maxxon-chat-toggle"
-        aria-expanded={open}
-        onClick={() => setOpen((current) => !current)}
-      >
-        {open ? "Minimize" : "Chat"}
-      </button>
+      <div className="maxxon-assist-actions">
+        {showInquiry ? (
+          <button
+            type="button"
+            className="maxxon-chat-toggle is-inquiry"
+            aria-expanded={inquiryOpen}
+            onClick={() => (inquiryOpen ? closeInquiry() : openInquiryPanel())}
+          >
+            {inquiryOpen ? t("inquiry.close") : t("inquiry.open")}
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className="maxxon-chat-toggle"
+          aria-expanded={open}
+          onClick={() => {
+            setInquiryOpen(false);
+            setOpen((current) => !current);
+          }}
+        >
+          {open ? "Minimize" : "Chat"}
+        </button>
+      </div>
     </div>
   );
 }

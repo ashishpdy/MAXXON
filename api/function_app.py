@@ -746,3 +746,32 @@ def admin_reorder(req: func.HttpRequest) -> func.HttpResponse:
         container.replace_item(item=doc, body=doc)
         updated.append({"slug": slug, "sortIndex": index})
     return _json({"ok": True, "updated": updated})
+
+
+def _client_ip(req: func.HttpRequest) -> str:
+    forwarded = req.headers.get("x-forwarded-for") or req.headers.get("x-client-ip") or ""
+    return (forwarded.split(",")[0].strip() or "unknown")[:64]
+
+
+@app.route(route="inquiry/challenge", methods=["POST", "OPTIONS"])
+def inquiry_challenge(req: func.HttpRequest) -> func.HttpResponse:
+    if req.method == "OPTIONS":
+        return func.HttpResponse(status_code=204, headers=CORS_HEADERS)
+    from inquiry import issue_challenge
+
+    status, payload = issue_challenge(_client_ip(req))
+    return _json(payload, status)
+
+
+@app.route(route="inquiry", methods=["POST", "OPTIONS"])
+def inquiry_submit(req: func.HttpRequest) -> func.HttpResponse:
+    if req.method == "OPTIONS":
+        return func.HttpResponse(status_code=204, headers=CORS_HEADERS)
+    from inquiry import submit_inquiry
+
+    try:
+        body = req.get_json()
+    except ValueError:
+        return _json({"ok": False}, 400)
+    status, payload = submit_inquiry(body, _client_ip(req))
+    return _json(payload, status)

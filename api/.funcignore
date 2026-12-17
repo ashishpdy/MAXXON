@@ -5,3 +5,5 @@ __pycache__
 .venv
 .python_packages
 *.pyc
+test_inquiry.py
+inquiry_dev.py

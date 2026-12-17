@@ -507,6 +507,214 @@ a {
   gap: 1rem;
 }
 
+.inquiry.is-dock {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+.inquiry-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.95rem 1rem 0;
+}
+
+.inquiry.is-dock h2 {
+  font-size: 1.7rem;
+}
+
+.inquiry.is-dock .inquiry-lead,
+.inquiry.is-dock .inquiry-form {
+  padding-right: 1rem;
+  padding-left: 1rem;
+}
+
+.inquiry.is-dock .inquiry-form {
+  padding-bottom: 1rem;
+}
+
+.inquiry.is-dock .inquiry-field textarea {
+  min-height: 5.5rem;
+}
+
+.inquiry.is-dock .inquiry-panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: min(38rem, calc(100svh - 6.5rem));
+  overflow: auto;
+  padding: 0;
+  background: rgba(14, 17, 20, 0.96);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+}
+
+.inquiry-close {
+  appearance: none;
+  flex-shrink: 0;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  padding: 0.35rem 0.6rem;
+  cursor: pointer;
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.inquiry-close:hover,
+.inquiry-close:focus-visible {
+  color: var(--ink);
+  border-color: var(--ink);
+  outline: none;
+}
+
+.inquiry-panel {
+  padding: clamp(1.25rem, 3vw, 2rem);
+  background: rgba(14, 17, 20, 0.88);
+  border: 1px solid var(--line);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.inquiry h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 5vw, 2.8rem);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 0.95;
+  text-transform: uppercase;
+}
+
+.inquiry-lead {
+  margin: 0.75rem 0 1.25rem;
+  max-width: 36rem;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.inquiry-form {
+  display: grid;
+  gap: 1rem;
+}
+
+.inquiry-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+.inquiry-field {
+  display: grid;
+  gap: 0.4rem;
+  color: var(--ink);
+  font-family: var(--font-display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.inquiry-field input,
+.inquiry-field select,
+.inquiry-field textarea {
+  width: 100%;
+  margin: 0;
+  padding: 0.75rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: rgba(5, 7, 10, 0.72);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 1rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.inquiry-field textarea {
+  resize: vertical;
+  min-height: 8rem;
+  line-height: 1.45;
+}
+
+.inquiry-field input:focus,
+.inquiry-field select:focus,
+.inquiry-field textarea:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.inquiry-field small {
+  color: #ffb4a8;
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.inquiry-hp {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.inquiry-submit {
+  justify-self: start;
+  appearance: none;
+  border: 0;
+  background: var(--accent);
+  color: #0e1114;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.85rem 1.3rem;
+  cursor: pointer;
+}
+
+.inquiry-submit:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.inquiry-submit:disabled {
+  opacity: 0.65;
+  cursor: progress;
+}
+
+.inquiry-status {
+  margin: 0;
+  max-width: 36rem;
+  line-height: 1.45;
+  white-space: pre-line;
+}
+
+.inquiry-status:focus {
+  outline: none;
+}
+
+.inquiry-status.is-success {
+  color: #d7ecc8;
+}
+
+.inquiry-status.is-error {
+  color: #ffb4a8;
+}
+
+@media (max-width: 640px) {
+  .inquiry-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .site-footer {
   border-top: 1px solid var(--line);
   background: rgba(14, 17, 20, 0.88);
@@ -661,7 +869,11 @@ html[lang="ar"] {
 html[lang="ar"] .category-link,
 html[lang="ar"] .category-title,
 html[lang="ar"] .family-banner,
-html[lang="ar"] .footer-block h3 {
+html[lang="ar"] .footer-block h3,
+html[lang="ar"] .inquiry h2,
+html[lang="ar"] .inquiry-close,
+html[lang="ar"] .maxxon-chat-inquire,
+html[lang="ar"] .maxxon-chat-toggle.is-inquiry {
   text-transform: none;
   letter-spacing: 0.02em;
 }

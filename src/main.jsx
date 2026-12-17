@@ -41,7 +41,7 @@ function Root() {
     <I18nProvider>
       <CatalogProvider>
         {path === "/admin" ? <AdminPage /> : slug ? <ProductPage slug={slug} /> : <App />}
-        {showChat ? <MaxxonChat /> : null}
+        {showChat ? <MaxxonChat showInquiry /> : null}
       </CatalogProvider>
     </I18nProvider>
   );

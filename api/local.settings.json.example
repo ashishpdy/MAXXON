@@ -12,7 +12,14 @@
     "AZURE_OPENAI_ENDPOINT": "https://YOUR-OPENAI.openai.azure.com/",
     "AZURE_OPENAI_KEY": "",
     "AZURE_OPENAI_CHAT_MODEL": "gpt-4.1-mini",
-    "AZURE_OPENAI_CHAT_API_VERSION": "2024-08-01-preview"
+    "AZURE_OPENAI_CHAT_API_VERSION": "2024-08-01-preview",
+    "SMTP_HOST": "smtp.porkbun.com",
+    "SMTP_PORT": "587",
+    "SMTP_STARTTLS": "true",
+    "SMTP_USER": "dubai@maxx-on.com",
+    "SMTP_PASSWORD": "",
+    "INQUIRY_FROM": "dubai@maxx-on.com",
+    "INQUIRY_TO": "dubai@maxx-on.com"
   },
   "Host": {
     "CORS": "http://localhost:5173,http://localhost:5174",
